@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'providers/task_provider.dart';
 import 'screens/splash_screen.dart';
 
 void main() {
-  runApp(const TaskApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (context) => TaskProvider(),
+      child: const TaskApp(),
+    ),
+  );
 }
 
 class TaskApp extends StatelessWidget {

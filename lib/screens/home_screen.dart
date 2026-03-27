@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../models/task.dart';
-import '../services/storage_service.dart';
+import 'package:provider/provider.dart';
+import '../providers/task_provider.dart';
 import '../widgets/task_tile.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -11,53 +11,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final StorageService _storageService = StorageService();
-  List<Task> _tasks = [];
   final TextEditingController _taskController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _loadTasks();
-  }
-
-  Future<void> _loadTasks() async {
-    final tasks = await _storageService.loadTasks();
-    setState(() {
-      _tasks = tasks;
-    });
-  }
-
-  Future<void> _saveTasks() async {
-    await _storageService.saveTasks(_tasks);
-  }
 
   void _addTask(String title) {
     if (title.trim().isEmpty) return;
 
-    setState(() {
-      _tasks.add(Task(
-        id: DateTime.now().toString(),
-        title: title,
-      ));
-    });
-    _saveTasks();
+    context.read<TaskProvider>().addTask(title);
     _taskController.clear();
     Navigator.of(context).pop(); // Close dialog
-  }
-
-  void _toggleTaskStatus(int index) {
-    setState(() {
-      _tasks[index].isCompleted = !_tasks[index].isCompleted;
-    });
-    _saveTasks();
-  }
-
-  void _deleteTask(int index) {
-    setState(() {
-      _tasks.removeAt(index);
-    });
-    _saveTasks();
   }
 
   void _showAddTaskDialog() {
@@ -65,10 +26,19 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Add New Task'),
           content: TextField(
             controller: _taskController,
-            decoration: const InputDecoration(hintText: 'Task Title'),
+            decoration: InputDecoration(
+              hintText: 'Task Title',
+              filled: true,
+              fillColor: Colors.grey.shade100,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+            ),
             autofocus: true,
             onSubmitted: _addTask,
           ),
@@ -78,6 +48,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
               onPressed: () => _addTask(_taskController.text),
               child: const Text('Add'),
             ),
@@ -98,31 +71,32 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Tasks'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            tooltip: 'Add Task',
-            onPressed: _showAddTaskDialog,
-          ),
-        ],
+        elevation: 0,
       ),
-      body: _tasks.isEmpty
-          ? const Center(
+      body: Consumer<TaskProvider>(
+        builder: (context, taskProvider, child) {
+          if (taskProvider.tasks.isEmpty) {
+            return const Center(
               child: Text(
                 'No tasks yet. Add some!',
-                style: TextStyle(fontSize: 18),
+                style: TextStyle(fontSize: 18, color: Colors.grey),
               ),
-            )
-          : ListView.builder(
-              itemCount: _tasks.length,
-              itemBuilder: (context, index) {
-                return TaskTile(
-                  task: _tasks[index],
-                  onToggle: () => _toggleTaskStatus(index),
-                  onDelete: () => _deleteTask(index),
-                );
-              },
-            ),
+            );
+          }
+          return ListView.builder(
+            itemCount: taskProvider.tasks.length,
+            itemBuilder: (context, index) {
+              final task = taskProvider.tasks[index];
+              return TaskTile(
+                key: ValueKey(task.id),
+                task: task,
+                onToggle: () => taskProvider.toggleTaskStatus(index),
+                onDelete: () => taskProvider.deleteTask(index),
+              );
+            },
+          );
+        },
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddTaskDialog,
         tooltip: 'Add Task',
